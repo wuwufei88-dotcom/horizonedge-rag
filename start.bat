@@ -33,12 +33,12 @@ echo.
 echo [3/3] Starting backend and frontend...
 start "RAG-Backend" cmd /k "cd /d %~dp0backend && python api.py"
 
-REM --- wait for backend to be ready (max 90s) ---
+REM --- wait for backend to be ready (max 90s, silent probe) ---
 echo Waiting for backend on port 8000...
 set /a tries=0
 :waitloop
 timeout /t 2 /nobreak
-python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/system/status', timeout=2).status==200 else 1)"
+python check_backend.py
 if not errorlevel 1 goto backend_ready
 set /a tries+=1
 if %tries% GEQ 45 (
@@ -46,7 +46,7 @@ if %tries% GEQ 45 (
     pause
     exit /b 1
 )
-echo Backend not ready yet (attempt %tries%)...
+echo   checking... %tries%/45
 goto waitloop
 
 :backend_ready
