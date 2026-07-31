@@ -146,12 +146,24 @@ class QueryRewriter:
         return ""
 
     @staticmethod
-    def _needs_hyde(query: str) -> bool:
-        """Check if a query could benefit from HyDE expansion."""
-        if len(query) <= 15:
+    def _needs_rewrite(query: str) -> bool:
+        """Check if a query likely needs rewriting (short or has pointer words)."""
+        if len(query) <= 10:
             return True
-        # Short queries that are single-topic but lack detail
-        if len(query) <= 25 and any(w in query for w in ["谁", "哪些", "怎么", "如何", "什么"]):
+        indicators = ["呢", "那", "它", "这个", "那个", "也", "还", "他", "她"]
+        return any(w in query for w in indicators)
+
+    @staticmethod
+    def _needs_hyde(query: str) -> bool:
+        """Check if a query could benefit from HyDE expansion.
+        Only for genuinely short/ambiguous queries, not complete questions.
+        """
+        # Remove common complete-question markers
+        stripped = query.strip("？? ")
+        if len(stripped) <= 8:
+            return True  # very short: "公司高管有谁？"
+        # Short queries with vague question words (no specific subject detail)
+        if len(stripped) <= 15 and any(w in stripped for w in ["谁", "哪些", "是什么", "怎么办", "怎么样"]):
             return True
         return False
         """Check if a query likely needs rewriting."""

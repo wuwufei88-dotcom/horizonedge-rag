@@ -125,6 +125,7 @@ export const useStore = create<AppState>((set) => {
       'D轮融资什么时候完成的？融资金额是多少？',
       '公司计划什么时候IPO？目标估值多少？',
       '2025年智能手机收入是多少？',
+      '公司高管有谁？',
       'NAND Flash价格上涨对公司有什么影响？',
     ],
 

@@ -104,6 +104,8 @@ async def query(req: QueryRequest):
 
     async def event_stream() -> AsyncGenerator[str, None]:
         t0 = time.time()
+        rewrite_ms = 0.0
+        hyde_ms = 0.0
 
         def _emit(data: dict) -> str:
             return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
@@ -111,18 +113,22 @@ async def query(req: QueryRequest):
         # Step 0: Rewrite ambiguous follow-up using conversation history
         original_question = req.question
         if req.history and app.state.rewriter:
+            t_rewrite = time.time()
             rewritten = app.state.rewriter.rewrite(req.question, req.history)
+            rewrite_ms = (time.time() - t_rewrite) * 1000
             if rewritten != req.question:
                 req.question = rewritten
-                print(f"  追问补全: '{original_question}' → '{rewritten}'")
+                print(f"  追问补全[{rewrite_ms:.0f}ms]: '{original_question}' → '{rewritten}'")
 
         # Step 0.5: HyDE expansion for short standalone queries
         hyde_text = ""
         if not req.history and app.state.rewriter and app.state.rewriter._needs_hyde(original_question):
+            t_hyde = time.time()
             hyde_text = app.state.rewriter.expand(original_question)
+            hyde_ms = (time.time() - t_hyde) * 1000
             if hyde_text:
                 req.question = original_question + "\n" + hyde_text
-                print(f"  HyDE 扩展: '{original_question[:30]}' +{len(hyde_text)}字符")
+                print(f"  HyDE 扩展[{hyde_ms:.0f}ms]: '{original_question[:30]}' +{len(hyde_text)}字符")
 
         # ---- Step 1: Decompose ----
         yield _emit({"type": "progress", "stage": "decompose", "status": "running", "message": "正在分析问题..."})
@@ -215,8 +221,14 @@ async def query(req: QueryRequest):
             {"text": c.text, "source": c.source_file, "score": score}
             for c, score in ranked
         ]
-        gen_ms = (time.time() - t0) * 1000 - retrieval_ms - rerank_ms - decompose_ms
+        gen_ms = (time.time() - t0) * 1000 - retrieval_ms - rerank_ms - decompose_ms - rewrite_ms - hyde_ms
         total_ms = (time.time() - t0) * 1000
+
+        # Print stage timings to terminal
+        print(f"  [耗时] 改写:{rewrite_ms:.0f}ms | HyDE:{hyde_ms:.0f}ms | 分解:{decompose_ms:.0f}ms | "
+              f"检索:{retrieval_ms:.0f}ms | 重排:{rerank_ms:.0f}ms | 生成:{gen_ms:.0f}ms | "
+              f"总:{total_ms:.0f}ms ({total_tokens} tokens)")
+        print(f"  [来源] {len(sources)} 个文件: {sources[:3]}{'...' if len(sources) > 3 else ''}")
 
         meta = {
             'type': 'metadata',

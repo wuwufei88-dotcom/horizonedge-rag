@@ -289,7 +289,7 @@ export default function ChatArea() {
       {/* Input area */}
       <div className="chat-input-area border-t border-twilight px-6 py-4 bg-eclipse/50">
         <div className="quick-asks flex flex-wrap gap-1.5 mb-3">
-          {quickAsks.slice(0, 5).map((q) => (
+          {quickAsks.slice(0, 6).map((q) => (
             <button
               key={q}
               onClick={() => handleQuickAsk(q)}
