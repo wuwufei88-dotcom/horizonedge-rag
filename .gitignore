@@ -51,3 +51,6 @@ diagnostic_output.txt
 manual_eval.py
 run_eval.py
 stress_test_rewriter.py
+
+# Runtime logs
+*.log

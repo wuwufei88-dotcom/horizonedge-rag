@@ -17,10 +17,12 @@ class Reranker:
             return []
 
         pairs = [[query, r.text] for r in results]
-        scores = self.model.predict(pairs, apply_softmax=True)
+        # bge-reranker 是单输出(sigmoid)模型：apply_softmax 对单类输出恒为 1.0（退化），
+        # 必须用原始分数——值越大越相关，跨 pair 可比。
+        scores = self.model.predict(pairs, apply_softmax=False)
 
-        # CrossEncoder with apply_softmax returns (N, 2) for binary classification;
-        # take the "relevant" probability (index 1)
+        # CrossEncoder with 2-class output returns (N, 2); take the "relevant" column.
+        # (bge-reranker 是 1-class，scores 已是 (N,) 一维，直接可用)
         if hasattr(scores, 'ndim') and scores.ndim == 2:
             scores = scores[:, 1]
         if hasattr(scores, 'tolist'):

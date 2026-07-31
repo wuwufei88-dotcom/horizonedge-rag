@@ -77,7 +77,14 @@ class MilvusStore:
 
         fields = [
             FieldSchema(name="id", dtype=DataType.INT64, is_primary=True, auto_id=True),
-            FieldSchema(name="text", dtype=DataType.VARCHAR, max_length=8192, enable_analyzer=True),
+            FieldSchema(
+                name="text",
+                dtype=DataType.VARCHAR,
+                max_length=8192,
+                enable_analyzer=True,
+                enable_match=True,
+                analyzer_params={"tokenizer": "jieba"},  # 中文分词，BM25 稀疏检索才能命中
+            ),
             FieldSchema(name="source_file", dtype=DataType.VARCHAR, max_length=512),
             FieldSchema(name="chunk_index", dtype=DataType.INT64),
             FieldSchema(name="dense_vector", dtype=DataType.FLOAT_VECTOR, dim=dim),
@@ -149,6 +156,20 @@ class MilvusStore:
         self.collection.flush()
         print(f"插入完成: {inserted} 行")
         return inserted
+
+    def get_neighbors(self, source_file: str, chunk_index: int, radius: int = 1) -> List[Dict]:
+        """Fetch adjacent chunks (same source, chunk_index ± radius) so tables split
+        across chunk boundaries stay whole when building the LLM context."""
+        expr = (
+            f'source_file == "{source_file}" '
+            f"and chunk_index >= {chunk_index - radius} "
+            f"and chunk_index <= {chunk_index + radius}"
+        )
+        hits = self.collection.query(expr=expr, output_fields=["id", "text", "source_file", "chunk_index"], limit=32)
+        return [
+            {"id": h["id"], "text": h["text"], "source_file": h["source_file"], "chunk_index": h["chunk_index"]}
+            for h in hits
+        ]
 
     def delete_by_source(self, filename: str) -> int:
         """Delete all chunks from a specific source file. Returns count of deleted entities."""

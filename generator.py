@@ -53,11 +53,16 @@ class GenerationResult:
 
 class Generator:
     def __init__(self, api_key: str, base_url: str, model: str,
-                 temperature: float = 0.0, max_tokens: int = 2048):
+                 temperature: float = 0.0, max_tokens: int = 8192,
+                 disable_thinking: bool = True):
         self.client = OpenAI(api_key=api_key, base_url=base_url)
         self.model = model
         self.temperature = temperature
         self.max_tokens = max_tokens
+        # deepseek-v4-flash 是推理模型：先输出 reasoning_content 再输出正文。
+        # 若 max_tokens 预算被思考链耗尽，正文会为空（HTTP 200 无报错），
+        # 且 15-20s 静默思考体验差。RAG 问答默认关闭思考模式。
+        self._extra_body = {"thinking": {"type": "disabled"}} if disable_thinking else None
 
     def decompose_query(self, question: str) -> List[str]:
         """Split a compound question into independent sub-questions."""
@@ -74,6 +79,7 @@ class Generator:
                 ],
                 temperature=0.0,
                 max_tokens=500,
+                extra_body=self._extra_body,
             )
             raw = response.choices[0].message.content.strip()
             # Extract JSON array from response (handle markdown code blocks)
@@ -97,16 +103,32 @@ class Generator:
             )
         return "\n\n".join(parts)
 
+    @staticmethod
+    def _format_history(history: List[Tuple[str, str]]) -> str:
+        """Format recent Q&A pairs for the generation prompt."""
+        parts = []
+        for q, a in history:
+            parts.append(f"用户: {q}\n助手: {(a or '')[:500]}")
+        return (
+            "对话历史（当前问题可能引用其中的内容）：\n" + "\n\n".join(parts)
+            + "\n\n请结合对话历史理解当前问题（例如“2024年呢”指代历史中刚刚讨论的主题），"
+              "并严格基于检索上下文回答。"
+        )
+
     def _build_prompt(self, query: str, ranked_chunks: List[Tuple[RetrievalResult, float]],
-                      system_prompt: Optional[str] = None) -> tuple[str, str]:
+                      system_prompt: Optional[str] = None,
+                      history: Optional[List[Tuple[str, str]]] = None) -> tuple[str, str]:
         """Build system and user messages from chunks and query."""
         context = self.format_context(ranked_chunks)
         system = (system_prompt or DEFAULT_SYSTEM_PROMPT).format(context=context)
+        if history:
+            system += "\n\n" + self._format_history(history)
         return system, query
 
     def generate(self, query: str, ranked_chunks: List[Tuple[RetrievalResult, float]],
-                 system_prompt: Optional[str] = None) -> GenerationResult:
-        system, user = self._build_prompt(query, ranked_chunks, system_prompt)
+                 system_prompt: Optional[str] = None,
+                 history: Optional[List[Tuple[str, str]]] = None) -> GenerationResult:
+        system, user = self._build_prompt(query, ranked_chunks, system_prompt, history)
 
         response = self.client.chat.completions.create(
             model=self.model,
@@ -116,6 +138,7 @@ class Generator:
             ],
             temperature=self.temperature,
             max_tokens=self.max_tokens,
+            extra_body=self._extra_body,
         )
 
         choice = response.choices[0]
@@ -133,8 +156,9 @@ class Generator:
         )
 
     def generate_stream(self, query: str, ranked_chunks: List[Tuple[RetrievalResult, float]],
-                        system_prompt: Optional[str] = None):
-        system, user = self._build_prompt(query, ranked_chunks, system_prompt)
+                        system_prompt: Optional[str] = None,
+                        history: Optional[List[Tuple[str, str]]] = None):
+        system, user = self._build_prompt(query, ranked_chunks, system_prompt, history)
 
         stream = self.client.chat.completions.create(
             model=self.model,
@@ -145,6 +169,7 @@ class Generator:
             temperature=self.temperature,
             max_tokens=self.max_tokens,
             stream=True,
+            extra_body=self._extra_body,
         )
 
         for chunk in stream:

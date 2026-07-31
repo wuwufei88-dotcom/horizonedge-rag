@@ -22,6 +22,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from config import settings
 from pipeline import RAGPipeline
+from query_rewriter import QueryRewriter
+from retriever import RetrievalResult
 
 
 # ------------------------------------------------------------------
@@ -43,6 +45,18 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"问题改写模型加载失败（追问补全不可用）: {e}")
         app.state.rewriter = None
+
+    # Pre-load the reranker in background (first load ~15-20s, don't block startup)
+    import threading
+
+    def _load_reranker():
+        try:
+            _pipeline.reranker
+            print("重排序模型已预加载")
+        except Exception as e:
+            print(f"重排序模型加载失败（重排不可用）: {e}")
+
+    threading.Thread(target=_load_reranker, daemon=True).start()
     yield
     if _pipeline:
         _pipeline.close()
@@ -70,6 +84,7 @@ class QueryRequest(BaseModel):
     question: str
     use_reranker: bool = True
     history: list[str] = []  # previous user questions from this conversation
+    history_answers: list[str] = []  # previous assistant answers (for generation context)
 
 
 class DocumentInfo(BaseModel):
@@ -110,11 +125,14 @@ async def query(req: QueryRequest):
         def _emit(data: dict) -> str:
             return f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
 
-        # Step 0: Rewrite ambiguous follow-up using conversation history
+        # Step 0: Rewrite ambiguous follow-up using recent conversation history.
+        # Gate: only follow-ups with ellipsis/coreference signals need rewriting;
+        # complete questions pass through untouched (rewriting wastes ~2s and can distort).
         original_question = req.question
-        if req.history and app.state.rewriter:
+        if (req.history and app.state.rewriter
+                and QueryRewriter._needs_rewrite(original_question)):
             t_rewrite = time.time()
-            rewritten = app.state.rewriter.rewrite(req.question, req.history)
+            rewritten = app.state.rewriter.rewrite(req.question, req.history[-2:])
             rewrite_ms = (time.time() - t_rewrite) * 1000
             if rewritten != req.question:
                 req.question = rewritten
@@ -134,8 +152,13 @@ async def query(req: QueryRequest):
         yield _emit({"type": "progress", "stage": "decompose", "status": "running", "message": "正在分析问题..."})
 
         t_dec = time.time()
-        sub_questions = pipeline.generator.decompose_query(req.question)
-        decompose_ms = (time.time() - t_dec) * 1000
+        # Quick path on the ORIGINAL question (HyDE text would make it look compound)
+        if len(original_question) < 20 and original_question.count("？") <= 1:
+            sub_questions = [req.question]
+            decompose_ms = (time.time() - t_dec) * 1000
+        else:
+            sub_questions = pipeline.generator.decompose_query(req.question)
+            decompose_ms = (time.time() - t_dec) * 1000
         is_decomposed = len(sub_questions) > 1
 
         if is_decomposed:
@@ -154,11 +177,19 @@ async def query(req: QueryRequest):
         t_ret = time.time()
         all_chunks: dict[int, tuple] = {}
 
-        for i, sq in enumerate(sub_questions):
+        # Dual-path retrieval: only for HyDE-expanded standalone questions, where the
+        # original short query is a meaningful alternative to the expanded form.
+        # For rewritten follow-ups the original is a fragment ("2024年呢？") that would
+        # dilute the RRF merge — skip it.
+        retrieval_queries = list(sub_questions)
+        if not is_decomposed and hyde_text:
+            retrieval_queries.append(original_question)
+
+        for i, sq in enumerate(retrieval_queries):
             yield _emit({
                 "type": "progress", "stage": "retrieval", "status": "item_running",
                 "message": f"检索: {sq[:50]}{'...' if len(sq) > 50 else ''}",
-                "current": i + 1, "total": len(sub_questions),
+                "current": i + 1, "total": len(retrieval_queries),
             })
 
             candidates = pipeline.retriever.search(sq)
@@ -173,13 +204,14 @@ async def query(req: QueryRequest):
             yield _emit({
                 "type": "progress", "stage": "retrieval", "status": "item_done",
                 "message": f"完成: {sq[:40]}{'...' if len(sq) > 40 else ''}",
-                "current": i + 1, "total": len(sub_questions),
+                "current": i + 1, "total": len(retrieval_queries),
                 "found": len(candidates),
             })
 
         sorted_chunks = sorted(all_chunks.values(), key=lambda x: x[1], reverse=True)
-        # When decomposed, use a larger top_n to ensure each sub-question's results are represented
-        effective_top = max(settings.final_top_k, len(sub_questions) * 4) if is_decomposed else settings.final_top_k
+        # Wider candidate pool before rerank: retriever already returns rrf_top_k items,
+        # and the reranker (large) handles 15-27 pairs in ~1.2s with better recall.
+        effective_top = max(settings.final_top_k, settings.rrf_top_k)
         ranked = [(c, score) for c, score in sorted_chunks[: effective_top]]
         retrieval_ms = (time.time() - t_ret) * 1000
 
@@ -187,6 +219,33 @@ async def query(req: QueryRequest):
             "type": "progress", "stage": "retrieval", "status": "done",
             "message": f"检索完成，共召回 {len(all_chunks)} 个相关片段，取 Top-{len(ranked)}",
         })
+
+        # ---- Step 2.5: Adjacent-chunk expansion (keep split tables whole) ----
+        # Tables frequently get cut at chunk boundaries; pull in the neighbor chunks
+        # (same file, chunk_index ± 1) so the LLM sees the full table, not just its header.
+        expanded_ids = {c.chunk_id for c, _ in ranked}
+        neighbors = []
+        for c, score in ranked:
+            for nb in pipeline.store.get_neighbors(c.source_file, c.chunk_index, radius=1):
+                if nb["id"] in expanded_ids:
+                    continue
+                expanded_ids.add(nb["id"])
+                neighbors.append((
+                    RetrievalResult(
+                        chunk_id=nb["id"], text=nb["text"],
+                        source_file=nb["source_file"], chunk_index=nb["chunk_index"],
+                        dense_score=c.dense_score, sparse_score=c.sparse_score,
+                        rrf_score=score * 0.95,
+                    ),
+                    score * 0.95,
+                ))
+                if len(neighbors) >= 12:
+                    break
+            if len(neighbors) >= 12:
+                break
+        if neighbors:
+            ranked = ranked + neighbors
+            print(f"  相邻块扩展: +{len(neighbors)} 个上下文块")
 
         # ---- Step 3: Rerank (optional) ----
         rerank_ms = 0
@@ -203,15 +262,33 @@ async def query(req: QueryRequest):
         # ---- Step 4: Stream generation ----
         yield _emit({"type": "progress", "stage": "generate", "status": "running", "message": "正在生成回答..."})
 
+        # Recent Q&A pairs for generation context (helps follow-ups like "还有呢？")
+        gen_history = []
+        if req.history and req.history_answers:
+            gen_history = list(zip(req.history, req.history_answers))[-3:]
+
         total_tokens = 0
+        last_attempt_tokens = 0
         try:
-            for token in pipeline.generator.generate_stream(req.question, ranked):
-                total_tokens += 1
-                yield _emit({'type': 'token', 'content': token})
-                await asyncio.sleep(0)
+            # DeepSeek 偶发返回空完成（HTTP 200 但 0 token）→ 自动重试一次
+            for attempt in range(1, 3):
+                attempt_tokens = 0
+                for token in pipeline.generator.generate_stream(req.question, ranked, history=gen_history):
+                    attempt_tokens += 1
+                    total_tokens += 1
+                    yield _emit({'type': 'token', 'content': token})
+                    await asyncio.sleep(0)
+                last_attempt_tokens = attempt_tokens
+                if attempt_tokens > 0:
+                    break
+                print(f"  生成返回空响应（第 {attempt} 次），自动重试...")
+                yield _emit({"type": "notice", "content": "首次生成返回空响应，正在自动重试..."})
         except Exception as e:
             yield _emit({'type': 'error', 'content': str(e)})
             return
+
+        if last_attempt_tokens == 0:
+            yield _emit({"type": "notice", "content": "生成失败（连续两次空响应），请重试或换个问法"})
 
         yield _emit({"type": "progress", "stage": "generate", "status": "done", "message": "生成完成"})
 

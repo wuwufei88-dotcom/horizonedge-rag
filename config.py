@@ -36,10 +36,10 @@ class Settings:
     llm_base_url: str = "https://api.deepseek.com/v1"
     llm_model: str = "deepseek-v4-flash"
     llm_temperature: float = 0.0
-    llm_max_tokens: int = 2048
+    llm_max_tokens: int = 8192
 
     # Reranker
-    reranker_model: str = "BAAI/bge-reranker-base"
+    reranker_model: str = "BAAI/bge-reranker-large"
     reranker_device: str = "cuda"
 
     # Evaluation

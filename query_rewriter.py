@@ -92,9 +92,9 @@ class QueryRewriter:
         print("问题改写模型就绪")
 
     def rewrite(self, current_query: str, history: List[str]) -> str:
-        """Rewrite current_query using all previous questions in history."""
-        # Quick check: if it's already a complete question, skip
-        if len(current_query) > 15 and not self._needs_rewrite(current_query):
+        """Rewrite current_query using recent conversation history."""
+        # Quick gate: no ellipsis/coreference signals → already complete, pass through
+        if not self._needs_rewrite(current_query):
             return current_query
 
         self._load()
@@ -131,7 +131,7 @@ class QueryRewriter:
         inputs = self._tokenizer(prompt, return_tensors="pt").to(self._model.device)
         outputs = self._model.generate(
             **inputs,
-            max_new_tokens=120,
+            max_new_tokens=60,
             temperature=0.3,
             do_sample=True,
             top_p=0.9,
@@ -147,11 +147,17 @@ class QueryRewriter:
 
     @staticmethod
     def _needs_rewrite(query: str) -> bool:
-        """Check if a query likely needs rewriting (short or has pointer words)."""
-        if len(query) <= 10:
-            return True
+        """Gate for rewrite: only follow-ups with ellipsis/coreference signals
+        (or ultra-short subject-less queries) need history to be standalone.
+        Complete questions pass through untouched — rewriting distorts them.
+        """
         indicators = ["呢", "那", "它", "这个", "那个", "也", "还", "他", "她"]
-        return any(w in query for w in indicators)
+        if any(w in query for w in indicators):
+            return True
+        stripped = query.strip("？? 。．！! ")
+        if len(stripped) <= 4:  # "什么时候？" "多少钱？" "为什么？"
+            return True
+        return False
 
     @staticmethod
     def _needs_hyde(query: str) -> bool:
@@ -166,8 +172,3 @@ class QueryRewriter:
         if len(stripped) <= 15 and any(w in stripped for w in ["谁", "哪些", "是什么", "怎么办", "怎么样"]):
             return True
         return False
-        """Check if a query likely needs rewriting."""
-        if len(query) <= 10:
-            return True
-        indicators = ["呢", "那", "它", "这个", "那个", "也", "还", "他", "她"]
-        return any(w in query for w in indicators)

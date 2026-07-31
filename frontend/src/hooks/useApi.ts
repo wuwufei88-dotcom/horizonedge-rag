@@ -11,7 +11,7 @@ export function useQuery() {
   const store = useStore();
   const abortRef = useRef<AbortController | null>(null);
 
-  const ask = useCallback(async (question: string, useReranker = false) => {
+  const ask = useCallback(async (question: string, useReranker = true) => {
     store.addUserMessage(question);
     const assistantId = store.startAssistantMessage();
     store.setStreaming(true);
@@ -23,6 +23,11 @@ export function useQuery() {
       .filter((m) => m.role === 'user')
       .slice(0, -1)  // exclude the current question just added
       .map((m) => m.content);
+    // Previous assistant answers — generation needs them for follow-ups like "还有呢？"
+    const historyAnswers = (currentConv?.messages ?? [])
+      .filter((m) => m.role === 'assistant')
+      .slice(0, -1)  // exclude the just-started empty assistant message
+      .map((m) => m.content);
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -32,7 +37,7 @@ export function useQuery() {
       const res = await fetch(`${BASE}/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, use_reranker: useReranker, history }),
+        body: JSON.stringify({ question, use_reranker: useReranker, history, history_answers: historyAnswers }),
         signal: controller.signal,
       });
 
@@ -58,6 +63,10 @@ export function useQuery() {
             const event = JSON.parse(line.slice(6));
             if (event.type === 'token') {
               store.appendToAssistant(assistantId, event.content as string);
+            } else if (event.type === 'notice') {
+              // Backend notices (e.g. empty-response retry) — show inline so the
+              // user knows what's happening instead of staring at a blank bubble
+              store.appendToAssistant(assistantId, `\n\n> ${event.content}`);
             } else if (event.type === 'metadata') {
               const meta = event as any;
               store.finishAssistant(
