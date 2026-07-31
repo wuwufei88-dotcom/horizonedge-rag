@@ -38,15 +38,15 @@ echo Waiting for backend on port 8000...
 set /a tries=0
 :waitloop
 timeout /t 2 /nobreak
-powershell -Command "try { (Invoke-WebRequest -Uri http://localhost:8000/api/system/status -UseBasicParsing -TimeoutSec 2).StatusCode } catch { 0 }" > %TEMP%ag_backend_check.txt
-set /p bcode=<%TEMP%ag_backend_check.txt
-if "%bcode%"=="200" goto backend_ready
+python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/system/status', timeout=2).status==200 else 1)"
+if not errorlevel 1 goto backend_ready
 set /a tries+=1
 if %tries% GEQ 45 (
     echo [ERROR] Backend did not start within 90s. Check backend window.
     pause
     exit /b 1
 )
+echo Backend not ready yet (attempt %tries%)...
 goto waitloop
 
 :backend_ready
