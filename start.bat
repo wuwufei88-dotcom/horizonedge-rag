@@ -13,6 +13,15 @@ if not exist .env (
     exit /b 1
 )
 
+REM --- detect Anaconda Python (causes path mixing) ---
+python -c "import sys; raise SystemExit(1 if 'anaconda' in sys.executable.lower() else 0)"
+if errorlevel 1 (
+    echo [ERROR] Anaconda Python detected in PATH.
+    echo Please run conda deactivate first, then start this script again.
+    pause
+    exit /b 1
+)
+
 echo [1/3] Running env pre-check...
 python check_env.py
 echo.
