@@ -32,8 +32,25 @@ echo.
 
 echo [3/3] Starting backend and frontend...
 start "RAG-Backend" cmd /k "cd /d %~dp0backend && python api.py"
-timeout /t 3 /nobreak
 
+REM --- wait for backend to be ready (max 90s) ---
+echo Waiting for backend on port 8000...
+set /a tries=0
+:waitloop
+timeout /t 2 /nobreak
+powershell -Command "try { (Invoke-WebRequest -Uri http://localhost:8000/api/system/status -UseBasicParsing -TimeoutSec 2).StatusCode } catch { 0 }" > %TEMP%ag_backend_check.txt
+set /p bcode=<%TEMP%ag_backend_check.txt
+if "%bcode%"=="200" goto backend_ready
+set /a tries+=1
+if %tries% GEQ 45 (
+    echo [ERROR] Backend did not start within 90s. Check backend window.
+    pause
+    exit /b 1
+)
+goto waitloop
+
+:backend_ready
+echo Backend is ready.
 start "RAG-Frontend" cmd /k "cd /d %~dp0frontend && npm run dev"
 
 echo.
