@@ -123,34 +123,58 @@ Q: 第一轮融资什么时候？IPO什么时候？2025年手机收入多少？
 - Docker（Milvus）
 - NVIDIA GPU（可选，加速 Embedding/Rerank）
 
-### 1. 启动 Milvus
+### 一键启动（推荐）
+
+```bash
+# 1. 配置环境变量
+cp .env.example .env
+# 编辑 .env，填入 DeepSeek API Key
+
+# 2. 安装依赖
+pip install -r requirements.txt
+cd frontend && npm install && cd ..
+
+# 3. 环境预检（检查所有依赖/模型/服务）
+python check_env.py
+
+# 4. 一键启动（Milvus + 后端 + 前端）
+# Windows:
+start.bat
+# Linux / macOS:
+bash start.sh
+```
+
+打开 http://localhost:5173
+
+### 手动启动（分步）
+
+#### 1. 启动 Milvus
 
 ```bash
 docker-compose up -d
 ```
 
-### 2. 配置环境变量
+#### 2. 配置环境变量
 
 ```bash
 cp .env.example .env
 # 编辑 .env，填入 DeepSeek API Key
 ```
 
-### 3. 安装后端依赖
+#### 3. 安装后端依赖
 
 ```bash
 pip install -r requirements.txt
-pip install docling langchain-docling FlagEmbedding modelscope
 ```
 
-### 4. 安装前端依赖
+#### 4. 安装前端依赖
 
 ```bash
 cd frontend
 npm install
 ```
 
-### 5. 启动后端
+#### 5. 启动后端
 
 ```bash
 cd backend
@@ -158,7 +182,7 @@ python api.py
 # 首次启动会自动下载 Qwen2.5-1.5B（约 3GB，通过 ModelScope 国内加速）
 ```
 
-### 6. 启动前端
+#### 6. 启动前端
 
 ```bash
 cd frontend
@@ -167,7 +191,7 @@ npm run dev
 
 打开 http://localhost:5173
 
-### 7. 首次索引
+#### 7. 首次索引
 
 在页面左侧点击 **"全量重新索引"**，将 `knowledge/` 目录下所有文档解析入库。
 
@@ -176,9 +200,10 @@ npm run dev
 ## 📁 项目结构
 
 ```
-project2/
+horizonedge-rag/
 ├── backend/
-│   └── api.py              # FastAPI 后端（SSE 流式 + 文档管理）
+│   ├── api.py              # FastAPI 后端（SSE 流式 + 文档管理）
+│   └── requirements.txt
 ├── frontend/
 │   └── src/
 │       ├── components/     # React 组件

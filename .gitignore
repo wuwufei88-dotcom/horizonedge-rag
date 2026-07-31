@@ -48,7 +48,6 @@ diagnostic.py
 diag2.py
 diag3.py
 diagnostic_output.txt
-check_env.py
 manual_eval.py
 run_eval.py
 stress_test_rewriter.py
