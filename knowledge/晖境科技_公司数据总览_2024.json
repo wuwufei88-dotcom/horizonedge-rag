@@ -1,0 +1,125 @@
+{
+  "company": {
+    "name": "晖境科技（上海）有限公司",
+    "name_en": "HorizonEdge Technology (Shanghai) Co., Ltd.",
+    "founded": "2018-06",
+    "registered_capital_cny": 1500000000,
+    "headquarters": "上海市浦东新区张江高科技园区晖境大厦",
+    "employees": 4850,
+    "ceo": "沈晖",
+    "website": "www.horizonedge.com",
+    "stock_exchange": null,
+    "ticker": null,
+    "ipo_target": "2025Q4-2026Q2 香港联交所主板"
+  },
+  "product_hierarchy": {
+    "tiers": [
+      {"name": "启元", "name_en": "Origin", "positioning": "入门级", "target": "学生/家庭/集采"},
+      {"name": "境行", "name_en": "Horizon", "positioning": "主流均衡", "target": "大众消费者/职场人群"},
+      {"name": "锐界", "name_en": "Edge", "positioning": "专业性能", "target": "创作者/专业人士"},
+      {"name": "穹顶", "name_en": "Apex", "positioning": "旗舰高端", "target": "高端用户/企业高管"},
+      {"name": "星曜", "name_en": "Nova", "positioning": "小众特色", "target": "细分场景用户"}
+    ]
+  },
+  "product_lines": {
+    "smartphone": {
+      "name": "智能手机",
+      "models": {
+        "origin": {"name": "启元Phone SE", "2024_volume_k": 200, "bom_cny": 810, "retail_cny": 1299},
+        "horizon": {"name": "境行Phone", "2024_volume_k": 400, "bom_cny": 1620, "retail_cny": 2699},
+        "edge": {"name": "锐界Phone Pro", "2024_volume_k": 120, "bom_cny": 2830, "retail_cny": 4999},
+        "apex": {"name": "穹顶Phone Ultra", "2024_volume_k": 25, "bom_cny": 4520, "retail_cny": 7999},
+        "nova": {"name": "星曜Phone Fold", "2024_volume_k": 8, "bom_cny": 5250, "retail_cny": 9999}
+      }
+    },
+    "laptop": {
+      "name": "笔记本电脑",
+      "models": {
+        "origin": {"name": "启元Book S1", "2024_volume_k": 800, "bom_cny": 1250, "retail_cny": 1999},
+        "horizon": {"name": "境行Book M3", "2024_volume_k": 1500, "bom_cny": 2100, "retail_cny": 3499},
+        "edge": {"name": "锐界Book Pro 16", "2024_volume_k": 450, "bom_cny": 3800, "retail_cny": 6499},
+        "apex": {"name": "穹顶Book Ultra 16", "2024_volume_k": 80, "bom_cny": 6500, "retail_cny": 12999},
+        "nova": {"name": "星曜Book X", "2024_volume_k": 50, "bom_cny": 3200, "retail_cny": 7999}
+      }
+    },
+    "tablet": {
+      "name": "平板电脑",
+      "models": {
+        "origin": {"name": "启元Pad", "2024_volume_k": 1000, "bom_cny": 680, "retail_cny": 1299},
+        "horizon": {"name": "境行Pad", "2024_volume_k": 1800, "bom_cny": 1250, "retail_cny": 2499},
+        "edge": {"name": "锐界Pad Pro", "2024_volume_k": 550, "bom_cny": 2100, "retail_cny": 4299},
+        "apex": {"name": "穹顶Pad Ultra", "2024_volume_k": 100, "bom_cny": 3600, "retail_cny": 6999},
+        "nova": {"name": "星曜Pad Mini", "2024_volume_k": 80, "bom_cny": 1500, "retail_cny": 3499}
+      }
+    },
+    "smartwatch": {
+      "name": "智能手表",
+      "models": {
+        "origin": {"name": "启元Watch S1", "2024_volume_k": 1200, "bom_cny": 180, "retail_cny": 399},
+        "horizon": {"name": "境行Watch M3", "2024_volume_k": 2500, "bom_cny": 350, "retail_cny": 899},
+        "edge": {"name": "锐界Watch Pro", "2024_volume_k": 600, "bom_cny": 580, "retail_cny": 1699},
+        "apex": {"name": "穹顶Watch Ultra", "2024_volume_k": 120, "bom_cny": 950, "retail_cny": 2999},
+        "nova": {"name": "星曜Watch Luxe", "2024_volume_k": 30, "bom_cny": 1200, "retail_cny": 5999}
+      }
+    },
+    "earbuds": {
+      "name": "无线耳机",
+      "models": {
+        "origin": {"name": "启元Buds SE", "2024_volume_k": 3000, "bom_cny": 65, "retail_cny": 149},
+        "horizon": {"name": "境行Buds M3", "2024_volume_k": 5000, "bom_cny": 130, "retail_cny": 399},
+        "edge": {"name": "锐界Buds Pro", "2024_volume_k": 1500, "bom_cny": 220, "retail_cny": 799},
+        "apex": {"name": "穹顶Buds Ultra", "2024_volume_k": 400, "bom_cny": 380, "retail_cny": 1499},
+        "nova": {"name": "星曜Buds Studio", "2024_volume_k": 50, "bom_cny": 550, "retail_cny": 2499}
+      }
+    }
+  },
+  "financials_2024": {
+    "revenue_billion_cny": 421.50,
+    "gross_profit_billion_cny": 105.37,
+    "gross_margin_pct": 25.0,
+    "net_profit_billion_cny": 27.81,
+    "net_margin_pct": 6.6,
+    "rd_spend_pct": 6.9,
+    "total_assets_billion_cny": 151.30,
+    "debt_ratio_pct": 60.0,
+    "cash_on_hand_billion_cny": 32.0
+  },
+  "funding": {
+    "total_raised_billion_cny": 30.0,
+    "latest_valuation_billion_cny": 160.0,
+    "rounds": [
+      {"round": "天使轮", "date": "2018-09", "amount_million": 50, "valuation_million": 250, "investors": ["真格基金", "云九资本"]},
+      {"round": "A轮", "date": "2019-06", "amount_million": 150, "valuation_million": 800, "investors": ["红杉中国", "顺为资本"]},
+      {"round": "B轮", "date": "2020-11", "amount_million": 500, "valuation_million": 3000, "investors": ["高瓴创投", "IDG资本", "源码资本"]},
+      {"round": "B+轮", "date": "2021-08", "amount_million": 300, "valuation_million": 4500, "investors": ["美团龙珠", "经纬中国"]},
+      {"round": "C轮", "date": "2022-12", "amount_million": 1200, "valuation_million": 12000, "investors": ["腾讯投资", "淡马锡", "CPE源峰"]},
+      {"round": "C+轮", "date": "2023-09", "amount_million": 800, "valuation_million": 16000, "investors": ["国新基金", "中金资本", "小米产投"]}
+    ],
+    "planned_d_round": {
+      "target_date": "2024-Q4",
+      "amount_billion_cny": [1.5, 2.0],
+      "target_valuation_billion_cny": [22.0, 26.0],
+      "candidate_investors": ["DST Global", "GIC", "软银愿景"],
+      "status": "条款谈判中"
+    }
+  },
+  "key_suppliers": [
+    {"name": "京东方(BOE)", "materials": "LCD/OLED面板", "annual_spend_billion_cny": 18.5, "relationship": "战略合作"},
+    {"name": "高通(Qualcomm)", "materials": "Snapdragon SoC", "annual_spend_billion_cny": 22.0, "relationship": "年度框架"},
+    {"name": "三星(Samsung)", "materials": "存储芯片/AMOLED", "annual_spend_billion_cny": 15.8, "relationship": "长期协议"},
+    {"name": "比亚迪电子", "materials": "结构件/组装", "annual_spend_billion_cny": 8.2, "relationship": "战略合作"},
+    {"name": "长盈精密", "materials": "金属中框/钛合金", "annual_spend_billion_cny": 3.5, "relationship": "框架合同"},
+    {"name": "欣旺达", "materials": "电池", "annual_spend_billion_cny": 5.0, "relationship": "双供之一"},
+    {"name": "汇顶科技(Goodix)", "materials": "传感器模组", "annual_spend_billion_cny": 2.8, "relationship": "框架合同"},
+    {"name": "舜宇光学", "materials": "摄像头模组", "annual_spend_billion_cny": 12.0, "relationship": "战略合作"},
+    {"name": "英特尔(Intel)", "materials": "笔记本CPU", "annual_spend_billion_cny": 28.0, "relationship": "年度框架"},
+    {"name": "英伟达(NVIDIA)", "materials": "笔记本GPU", "annual_spend_billion_cny": 8.5, "relationship": "年度框架"}
+  ],
+  "risk_register": [
+    {"id": "RISK-2024-SC-001", "type": "供应链", "level": "高", "title": "穹顶Phone Ultra钛合金中框单一供应商风险"},
+    {"id": "RISK-2024-FIN-001", "type": "资金", "level": "中高", "title": "D轮融资延迟导致2025Q1现金流缺口"},
+    {"id": "RISK-2024-PR-001", "type": "舆论", "level": "高", "title": "锐界Pad Pro屏幕绿线门舆情危机"},
+    {"id": "RISK-2024-AS-001", "type": "售后", "level": "中", "title": "境行Watch M3心率传感器批量退货"},
+    {"id": "RISK-2024-STR-001", "type": "战略", "level": "中高", "title": "星曜Phone Fold折叠屏赛道投入回报失衡"}
+  ]
+}

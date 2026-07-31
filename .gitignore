@@ -1,0 +1,54 @@
+# ===== 敏感文件（绝不提交）=====
+.env
+*.env
+*.pem
+*.key
+credentials.json
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.python-version
+
+# ===== Node =====
+node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-error.log*
+
+# ===== Milvus / 数据卷 =====
+volumes/
+*.pkl
+bm25_encoder_*.pkl
+
+# ===== IDE / OS =====
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ===== 模型缓存 =====
+.huggingface/
+.cache/
+modelscope/
+
+# ===== 调试脚本（开发用，不入库）=====
+diagnostic.py
+diag2.py
+diag3.py
+diagnostic_output.txt
+check_env.py
+manual_eval.py
+run_eval.py
+stress_test_rewriter.py

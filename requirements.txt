@@ -1,0 +1,31 @@
+# 基础与数据处理
+numpy
+pandas
+openpyxl
+
+# 文档解析（处理PDF/Word/扫描件）
+unstructured[pdf]      # 基础版，支持PDF
+unstructured[docx]     # 支持Word
+paddlepaddle           # OCR底座
+paddleocr              # 扫描件OCR
+# 若装paddle太慢，可暂时跳过，先用纯文本测试
+
+# 文本处理与框架
+langchain
+langchain-community
+langchain-openai       # 若用OpenAI接口
+langchain-milvus       # LangChain对接Milvus的官方包
+
+# 向量库客户端（二选一）
+pymilvus               # 连接自建Milvus
+# zilliz-pymilvus     # 连接Zilliz云（如需）
+
+# Embedding与Rerank模型（BGE系列）
+sentence-transformers  # 加载BGE-embedding和BGE-reranker
+
+# 混合检索与评估
+ragas                  # 评估框架
+
+# 工具
+tiktoken               # Token计数
+python-dotenv          # 管理API Key
