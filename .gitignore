@@ -54,3 +54,7 @@ stress_test_rewriter.py
 
 # Runtime logs
 *.log
+
+# Conversation history backup
+/data/
+*.tsbuildinfo

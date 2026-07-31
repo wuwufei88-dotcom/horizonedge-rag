@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useStore } from './store';
-import type { DocumentInfo, SystemStatus, StreamEvent } from '@/types';
+import { useSettings, effectiveLlmConfig } from './settings';
+import type { DocumentInfo, SystemStatus } from '@/types';
 
 const BASE = '/api';
 
@@ -33,11 +34,20 @@ export function useQuery() {
     const controller = new AbortController();
     abortRef.current = controller;
 
+    // Optional LLM overrides from the settings panel (empty = use backend .env)
+    const llmCfg = effectiveLlmConfig(useSettings.getState());
+
     try {
       const res = await fetch(`${BASE}/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, use_reranker: useReranker, history, history_answers: historyAnswers }),
+        body: JSON.stringify({
+          question,
+          use_reranker: useReranker,
+          history,
+          history_answers: historyAnswers,
+          llm_config: Object.keys(llmCfg).length > 0 ? llmCfg : undefined,
+        }),
         signal: controller.signal,
       });
 
@@ -132,27 +142,6 @@ export function useDocuments() {
   }, [fetchDocuments]);
 
   return { documents: useStore((s) => s.documents), fetchDocuments, uploadDocument, deleteDocument };
-}
-
-// ------------------------------------------------------------------
-// Debug
-// ------------------------------------------------------------------
-export function useDebug() {
-  const setDebugChunks = useStore((s) => s.setDebugChunks);
-
-  const fetchDebug = useCallback(async (question: string) => {
-    try {
-      const res = await fetch(`${BASE}/debug/retrieval`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question }),
-      });
-      const data = await res.json();
-      setDebugChunks(data.chunks || []);
-    } catch { /* offline */ }
-  }, [setDebugChunks]);
-
-  return { debugChunks: useStore((s) => s.debugChunks), fetchDebug };
 }
 
 // ------------------------------------------------------------------

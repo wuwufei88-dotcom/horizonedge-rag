@@ -4,6 +4,8 @@
 
 **基于 Milvus + BGE + DeepSeek 的七阶段企业级 RAG 系统**
 
+> 当前版本：**v2.0.0-beta**（预览版，功能持续调整中）
+
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.139-green)
 ![React](https://img.shields.io/badge/React-18-blue)
@@ -26,6 +28,8 @@
 - 📊 **智能分块**：IBM Docling 高精度表格解析，Markdown 表格原样保留
 - ⚡ **GPU 加速**：FlagEmbedding FP16 推理，2000 条文档全量入库仅需数秒
 - 🎨 **现代化前端**：React + TypeScript + GSAP 动画，流式输出 + 引用标注
+- 💾 **对话历史本地持久化**：刷新/关闭页面不丢失，最多保留 50 个会话
+- ⚙️ **设置面板**：页面内直接配置 API Key / 模型 / 厂商 / Base URL（可选，默认读后端 .env）
 - 🔗 **来源可追溯**：每个回答标注参考文档与相关度，点击可预览原文
 
 ---
@@ -35,7 +39,7 @@
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                        前端 (React)                          │
-│        问答界面 · 文档管理 · 调试面板 · 状态监控              │
+│        问答界面 · 文档管理 · 设置面板 · 状态监控              │
 └──────────────────────────┬──────────────────────────────────┘
                            │ SSE 流式
 ┌──────────────────────────▼──────────────────────────────────┐
@@ -94,6 +98,14 @@ Q: 第一轮融资什么时候？IPO什么时候？2025年手机收入多少？
 
 当不同文档对同一问题给出矛盾数据时，系统会列出所有版本并说明差异原因，而不是武断选择。
 
+### 5. 对话历史本地持久化
+
+所有会话（含消息、引用、耗时）**双保险存储**：浏览器 localStorage（主）+ 项目文件夹 `data/conversations.json`（备份）。刷新页面、关闭浏览器、**重启后端**都不会丢失；即使清空浏览器缓存，重启应用后也会从项目文件恢复。最多保留 50 个会话，超出自动清理最旧会话。
+
+### 6. 设置面板（可选 LLM 配置）
+
+无需改后端即可切换模型：点击顶栏 **设置**，可选 DeepSeek / OpenAI / Moonshot / 通义千问 / Ollama 预设，或自定义 **API Key / Base URL / 模型名**。留空则使用后端  配置；配置仅对当前页面生效。
+
 ---
 
 ## 🛠️ 技术栈
@@ -105,7 +117,7 @@ Q: 第一轮融资什么时候？IPO什么时候？2025年手机收入多少？
 | Embedding | **FlagEmbedding** (BGE-large-zh-v1.5) | 1024 维，GPU FP16，速度提升 400 倍 |
 | 向量库 | **Milvus 2.5** | 双字段索引：IVF_SQ8 (dense) + SPARSE_INVERTED_INDEX (BM25) |
 | 混合检索 | Dense Top-40 + Sparse Top-40 → RRF (k=60) | 召回 → 融合 |
-| 重排序 | **BGE-Reranker-base** (GPU) | CrossEncoder 精细打分 |
+| 重排序 | **BGE-Reranker-large** (GPU) | CrossEncoder 精细打分 |
 | 查询理解 | **Qwen2.5-1.5B-Instruct** (本地) | 追问补全 + HyDE 扩展 |
 | 生成 | **DeepSeek API** (OpenAI 兼容) | 流式输出 |
 | 后端 | **FastAPI** | SSE 流式接口 |
@@ -234,8 +246,8 @@ horizonedge-rag/
 |------|------|
 | 全量索引（2000 chunks） | **~10 秒**（GPU） |
 | 单次查询检索 | **~400ms** |
-| Rerank（15 对） | **~700ms**（GPU） |
-| 端到端问答 | **~6-10 秒** |
+| Rerank（15 对） | **~1.2s**（GPU, BGE-Reranker-large） |
+| 端到端问答 | **~3-8 秒** |
 | 支持文档格式 | PDF / DOCX / PPTX / MD / TXT / JSON |
 
 ---

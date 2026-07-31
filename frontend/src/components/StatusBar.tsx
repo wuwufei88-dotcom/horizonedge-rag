@@ -14,8 +14,6 @@ function Dot({ ok, label }: { ok: boolean; label: string }) {
 export default function StatusBar() {
   const { status, fetchStatus } = useSystemStatus();
   const totalTokens = useStore((s) => s.totalTokens);
-  const debugOpen = useStore((s) => s.debugOpen);
-  const toggleDebug = useStore((s) => s.toggleDebug);
   const conversations = useStore((s) => s.conversations);
   const currentConvId = useStore((s) => s.currentConvId);
 
@@ -57,13 +55,6 @@ export default function StatusBar() {
             检索 {Math.round(lastTimings.retrieval)}ms · 生成 {Math.round(lastTimings.generation)}ms
           </span>
         )}
-
-        <button
-          onClick={toggleDebug}
-          className={`btn-ghost text-xs ${debugOpen ? 'text-dawn bg-dawn/10' : ''}`}
-        >
-          {debugOpen ? '关闭调试' : '调试面板'}
-        </button>
       </div>
     </header>
   );

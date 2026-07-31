@@ -6,6 +6,7 @@ import sys
 import time
 import json
 import asyncio
+import threading
 from pathlib import Path
 from typing import Optional, AsyncGenerator
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from config import settings
 from pipeline import RAGPipeline
+from generator import Generator
 from query_rewriter import QueryRewriter
 from retriever import RetrievalResult
 
@@ -85,6 +87,7 @@ class QueryRequest(BaseModel):
     use_reranker: bool = True
     history: list[str] = []  # previous user questions from this conversation
     history_answers: list[str] = []  # previous assistant answers (for generation context)
+    llm_config: Optional[dict] = None  # optional per-request LLM overrides (settings panel)
 
 
 class DocumentInfo(BaseModel):
@@ -116,6 +119,20 @@ def _get_pipeline() -> RAGPipeline:
 @app.post("/api/query")
 async def query(req: QueryRequest):
     pipeline = _get_pipeline()
+
+    # Optional per-request LLM overrides from the frontend settings panel.
+    # Only fields provided by the client override the backend .env defaults.
+    generator = pipeline.generator
+    if req.llm_config:
+        cfg = req.llm_config
+        generator = Generator(
+            api_key=cfg.get("api_key") or settings.llm_api_key,
+            base_url=cfg.get("base_url") or settings.llm_base_url,
+            model=cfg.get("model") or settings.llm_model,
+            temperature=settings.llm_temperature,
+            max_tokens=settings.llm_max_tokens,
+        )
+        print(f"  请求级 LLM 配置: model={generator.model}")
 
     async def event_stream() -> AsyncGenerator[str, None]:
         t0 = time.time()
@@ -157,7 +174,7 @@ async def query(req: QueryRequest):
             sub_questions = [req.question]
             decompose_ms = (time.time() - t_dec) * 1000
         else:
-            sub_questions = pipeline.generator.decompose_query(req.question)
+            sub_questions = generator.decompose_query(req.question)
             decompose_ms = (time.time() - t_dec) * 1000
         is_decomposed = len(sub_questions) > 1
 
@@ -273,7 +290,7 @@ async def query(req: QueryRequest):
             # DeepSeek 偶发返回空完成（HTTP 200 但 0 token）→ 自动重试一次
             for attempt in range(1, 3):
                 attempt_tokens = 0
-                for token in pipeline.generator.generate_stream(req.question, ranked, history=gen_history):
+                for token in generator.generate_stream(req.question, ranked, history=gen_history):
                     attempt_tokens += 1
                     total_tokens += 1
                     yield _emit({'type': 'token', 'content': token})
@@ -340,6 +357,42 @@ async def query(req: QueryRequest):
 # ------------------------------------------------------------------
 # 2. Document Management
 # ------------------------------------------------------------------
+# Conversation history persistence — durable backup in the project folder
+# (data/conversations.json). The browser localStorage remains the primary
+# store; this file survives browser cache clears and back-end restarts.
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+CONVERSATIONS_FILE = DATA_DIR / "conversations.json"
+_conversations_lock = threading.Lock()
+
+
+@app.get("/api/conversations")
+async def get_conversations():
+    if not CONVERSATIONS_FILE.exists():
+        return {"conversations": []}
+    try:
+        data = json.loads(CONVERSATIONS_FILE.read_text(encoding="utf-8"))
+        return {"conversations": data.get("conversations", [])}
+    except Exception as e:
+        print(f"  [WARN] 读取对话历史失败: {e}")
+        return {"conversations": []}
+
+
+@app.put("/api/conversations")
+async def put_conversations(payload: dict):
+    convs = payload.get("conversations", [])
+    if not isinstance(convs, list):
+        raise HTTPException(status_code=400, detail="conversations must be a list")
+    with _conversations_lock:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = CONVERSATIONS_FILE.with_suffix(".json.tmp")
+        tmp.write_text(
+            json.dumps({"conversations": convs}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        tmp.replace(CONVERSATIONS_FILE)
+    return {"status": "ok", "count": len(convs)}
+
+
 @app.get("/api/documents")
 async def list_documents():
     """List documents without re-parsing everything."""
@@ -478,29 +531,7 @@ async def get_document_content(filename: str):
 
 
 # ------------------------------------------------------------------
-# 3. Debug — retrieval intermediate results
-# ------------------------------------------------------------------
-@app.post("/api/debug/retrieval")
-async def debug_retrieval(req: QueryRequest):
-    pipeline = _get_pipeline()
-    candidates = pipeline.retriever.search(req.question)
-
-    chunks = []
-    for i, c in enumerate(candidates[:10]):
-        chunks.append({
-            "rank": i + 1,
-            "text": c.text[:500],
-            "source": c.source_file,
-            "dense_score": round(c.dense_score, 4),
-            "sparse_score": round(c.sparse_score, 4),
-            "rrf_score": round(c.rrf_score, 4),
-        })
-
-    return {"query": req.question, "chunks": chunks}
-
-
-# ------------------------------------------------------------------
-# 4. System Status
+# 3. System Status
 # ------------------------------------------------------------------
 _start_time = time.time()
 

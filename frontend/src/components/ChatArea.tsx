@@ -4,9 +4,10 @@ import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { useStore, type ChatMessage, type Conversation } from '@/hooks/store';
-import { useQuery, useDebug } from '@/hooks/useApi';
+import { useQuery } from '@/hooks/useApi';
 import { useStreamingLine, useParagraphReveal, hoverScale } from '@/animations/gsap';
 import type { Citation } from '@/types';
+import SettingsPanel from '@/components/SettingsPanel';
 
 // ------------------------------------------------------------------
 // Citation row — numbers, toggle, proper score display
@@ -142,7 +143,6 @@ function MessageBubble({ msg, isStreaming, isLast }: {
 export default function ChatArea() {
   const [input, setInput] = useState('');
   const { ask, abort, isStreaming } = useQuery();
-  const { fetchDebug } = useDebug();
 
   const conversations = useStore((s) => s.conversations);
   const currentConvId = useStore((s) => s.currentConvId);
@@ -168,9 +168,8 @@ export default function ChatArea() {
     const q = input.trim();
     if (!q || isStreaming) return;
     setInput('');
-    await fetchDebug(q);
     await ask(q);
-  }, [input, isStreaming, ask, fetchDebug]);
+  }, [input, isStreaming, ask]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -210,8 +209,12 @@ export default function ChatArea() {
           )}
         </div>
 
-        {/* History dropdown */}
-        <div className="relative group">
+        {/* Settings + history — side by side on the right */}
+        <div className="flex items-center gap-2">
+          <SettingsPanel />
+
+          {/* History dropdown */}
+          <div className="relative group">
           <button className="btn-ghost text-xs flex items-center gap-1">
             历史对话
             {conversations.length > 0 && (
@@ -261,6 +264,7 @@ export default function ChatArea() {
             ))}
           </div>
         </div>
+        </div>
       </div>
 
       {/* Messages area */}
@@ -289,7 +293,7 @@ export default function ChatArea() {
       {/* Input area */}
       <div className="chat-input-area border-t border-twilight px-6 py-4 bg-eclipse/50">
         <div className="quick-asks flex flex-wrap gap-1.5 mb-3">
-          {quickAsks.slice(0, 6).map((q) => (
+          {quickAsks.map((q) => (
             <button
               key={q}
               onClick={() => handleQuickAsk(q)}

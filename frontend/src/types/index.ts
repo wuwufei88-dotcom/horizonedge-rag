@@ -1,12 +1,3 @@
-export interface ChunkInfo {
-  rank: number;
-  text: string;
-  source: string;
-  dense_score: number;
-  sparse_score: number;
-  rrf_score: number;
-}
-
 export interface Citation {
   source: string;
   text: string;
@@ -41,17 +32,9 @@ export interface SystemStatus {
   uptime_seconds: number;
 }
 
-export interface DebugChunk {
-  rank: number;
-  text: string;
-  source: string;
-  dense_score: number;
-  sparse_score: number;
-  rrf_score: number;
-}
-
 export type StreamEvent =
   | { type: 'token'; content: string }
   | { type: 'metadata' } & QueryResult
+  | { type: 'notice'; content: string }
   | { type: 'error'; content: string }
   | { type: 'done' };
